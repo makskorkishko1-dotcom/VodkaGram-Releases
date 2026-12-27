@@ -1,0 +1,16 @@
+VodkaGram: supplementary upstream native license notices
+
+Boost.Regex at upstream gitlink 4cbcd3078e6ae10d05124379623a1bf03fcb9350
+has source headers licensing it under Boost Software License 1.0. The canonical
+license text supplied here is from official boostorg/boost tag boost-1.89.0,
+blob 36b7cd93cdfbac762f5be4c6ce276df2ea6305c2.
+https://www.boost.org/LICENSE_1_0.txt
+
+TinyLID at 5fea3f090665ecec763589a5b1c5af43595e3e6d: author dkaraush added GPL-3.0
+LICENSE in the immediately following commit 3aa39d3ffd3fd25c15be35de1fbc8c2646fef238;
+that commit adds only LICENSE, with unchanged code and model. License text
+supplied here is the exact blob f288702d2fa16d3cdf0035b15a9fcbc552cd88e7. Included original source notices remain intact.
+https://github.com/dkaraush/tinylid/compare/5fea3f090665ecec763589a5b1c5af43595e3e6d...3aa39d3ffd3fd25c15be35de1fbc8c2646fef238
+
+VodkaGram is an unofficial Telegram API client based on Cherrygram.
+https://github.com/arsLan4k1390/Cherrygram

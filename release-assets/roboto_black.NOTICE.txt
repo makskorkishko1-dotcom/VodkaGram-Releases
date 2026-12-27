@@ -1,0 +1,14 @@
+Roboto Black font (unmodified binary).
+
+Copyright 2015 Google Inc. All Rights Reserved.
+Licensed under the Apache License, Version 2.0.
+See roboto_black.LICENSE.txt for the complete license text.
+
+Source repository: https://github.com/googlefonts/roboto-2
+Pinned release tag: v2.138
+Pinned source commit: ab4876f650a4aeb9b661c83fee47f908c739bb70
+Source binary: src/hinted/Roboto-Black.ttf
+https://github.com/googlefonts/roboto-2/blob/ab4876f650a4aeb9b661c83fee47f908c739bb70/src/hinted/Roboto-Black.ttf
+
+Original binary SHA-256: 6ca9c892798579f5bf87a497bd9b9e087ecae16c75ee2209ae7bc86e27e8ff64
+Original LICENSE SHA-256: c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
