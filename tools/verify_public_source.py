@@ -11,7 +11,7 @@ def digest(p):
 
 def check(root,partial=False):
     m=json.loads((root/'SOURCE_MANIFEST.json').read_text()); android=root/'android'
-    if m.get('format')!=2 or (m.get('versionName'),m.get('versionCode'),m.get('applicationId'),m.get('variant'),m.get('abi'),m.get('debuggable'),m.get('publicUpdaterEnabled'))!=('1.0.1',74270,'com.vodkagram.client','afatStandalone','arm64-v8a',False,True):raise SystemExit('Unexpected release metadata')
+    if m.get('format')!=2 or (m.get('versionName'),m.get('versionCode'),m.get('applicationId'),m.get('variant'),m.get('abi'),m.get('debuggable'),m.get('publicUpdaterEnabled'))!=('1.1.0',74350,'com.vodkagram.client','afatStandalone','arm64-v8a',False,True):raise SystemExit('Unexpected release metadata')
     if m['upstream']['commit']!='2b70c7430f31f9d02309187b533f4faa2fdd70b8':raise SystemExit('Wrong upstream revision')
     optional={'TMessagesProj/jni/twidget/nova-safe/tests/test262':'d53ebc8b1931d9f1541e43d59650776e4b766248','TMessagesProj/jni/twidget/widget-sandbox/packages/ios/Sources/CQuickJS/quickjs/test262':'5ef1e5723be95296f36afb0386676fed0205869c'}
     for item in m['submodules']:

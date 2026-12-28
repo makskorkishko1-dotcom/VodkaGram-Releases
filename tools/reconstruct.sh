@@ -24,7 +24,7 @@ git -C "$root" submodule update --init --recursive --depth=1 --jobs=4
 python3 -B "$here/tools/export_public_source.py" "$root" "$out/candidate" --patch "$here/vodkagram-public.patch"
 python3 -B "$here/tools/verify_public_source.py" "$out/candidate"
 (cd "$out/candidate" && sha256sum -c "$here/EXPECTED_MANIFEST_SHA256")
-tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -I 'gzip -1' -cf "$out/VodkaGram-v1.0.1-source.tar.gz" -C "$out/candidate" .
-[[ $(stat -c %s "$out/VodkaGram-v1.0.1-source.tar.gz") -lt 2147483648 ]] || { echo 'Archive exceeds release asset limit'; exit 1; }
+tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -I 'gzip -1' -cf "$out/VodkaGram-v1.1.0-source.tar.gz" -C "$out/candidate" .
+[[ $(stat -c %s "$out/VodkaGram-v1.1.0-source.tar.gz") -lt 2147483648 ]] || { echo 'Archive exceeds release asset limit'; exit 1; }
 printf '%s\n' 'Source-only verification complete; no artifact uploaded or release modified.'
-sha256sum "$out/VodkaGram-v1.0.1-source.tar.gz"
+(cd "$out" && sha256sum -c "$here/EXPECTED_ARCHIVE_SHA256")
