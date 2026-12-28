@@ -1,8 +1,8 @@
-# VodkaGram 1.1.0 — corresponding Android source
+# VodkaGram 1.2.0 — corresponding Android source
 
 VodkaGram is an independent unofficial client for the Telegram API, based on [Cherrygram](https://github.com/arsLan4k1390/Cherrygram) and Telegram for Android. It has its own name, icon and modified UI. Neither Telegram nor Cherrygram authors endorse this fork. Source licensing: [GPLv3-or-later](LICENSE), [Cherrygram additional terms](ADDITIONAL_TERMS.md), and [third-party notices](THIRD_PARTY_NOTICES.md). No APK, user account, API hash, owner signing key or private repository history is included in these sources.
 
-The source configuration targets **VodkaGram 1.1.0 / versionCode 74350 / com.vodkagram.client / nondebug afatStandalone / arm64-v8a**. The manifest documents source identity, not evidence on its own that any APK was built or tested. Compare actual APK metadata, certificate, artifact checksum and release test results separately.
+The source configuration targets **VodkaGram 1.2.0 / versionCode 74370 / com.vodkagram.client / nondebug afatStandalone / arm64-v8a**. The manifest documents source identity, not evidence on its own that any APK was built or tested. Compare actual APK metadata, certificate, artifact checksum and release test results separately.
 
 ## Verify and prepare
 
@@ -35,7 +35,7 @@ Physical device validation of the new behavior is separate from the source manif
 
 ## Public release assets
 
-This 1.1.0/74350 source snapshot corresponds to an owner-approved public ARM64 release candidate, pending exact signed artifact and source verification. The updater convention requires tag `v1.1.0`, exact non-debug `VodkaGram-1.1.0-arm64.apk`, matching `release-verification.json` (including certificate, APK SHA-256, source-manifest SHA-256 and `publicUpdaterEnabled: true`), and verified corresponding source archive. The existing public v1.0.1 release remains intact as a separate historical release. A debug/test APK or a release without those exact verified assets is not a valid in-app update.
+This 1.2.0/74370 snapshot corresponds to an owner-approved public ARM64 release candidate, pending exact private signed APK, verification report, certificate, APK SHA-256, source-manifest SHA-256 and verified corresponding-source archive. Existing v1.1.0 and v1.0.1 public releases remain intact. Test or unverified artifacts are not valid public updates.
 
 ## Changes in 74270
 
@@ -91,3 +91,13 @@ This 1.1.0/74350 source snapshot corresponds to an owner-approved public ARM64 r
 
 - VersionName 1.1.0, versionCode 74350 (above 74340), same package, owner certificate and non-debug ARM64 standalone release variant. Exact APK/manifest/source verification is required before publication; source identity and offline tests do not prove battery saving, device visuals or physical camera compatibility.
 - Remove bottom-folder placement and keep standard top folder tabs without deleting folders or changing entitlement checks. Remove icon pack setting row from Appearance only; other icon routes/data retained. Bounded lifecycle/rendering improvements preserve the maximum glass effect, original profile NFT bubbles/music and unaffected Telegram functions.
+
+## Previous private candidate 74360
+
+- VersionName 1.1.1 and versionCode 74360 (above 74350); same package, owner certificate and nondebug ARM64 standalone variant. Private candidate only, not publication authorization.
+- Existing update/changelog presentation uses a bottom sheet with rounded optional glass, normal fallback, version and changelog, user-requested download and accurate progress. Existing network endpoints, release and APK verification, certificate, installation permission and system confirmation behavior remain unchanged. Source-level checks do not establish physical device visuals or successful APK compilation.
+- Authored changelog notes can use the headings `## Интерфейс`, `## Новые функции`, `## Исправления`, and `## Оптимизация`. Include only sections with text; old plain notes stay in a neutral card. This is a formatting convention for a future separately approved release, not a claim that version 1.1.1 is available through the public updater.
+
+## Current public release candidate 74370
+
+- VersionName 1.2.0 and versionCode 74370 (above 74360); same package, owner certificate and nondebug ARM64 standalone variant. Application source remains exactly the reviewed 1.1.1 version except version metadata, including updater/changelog behavior. Relative to public 1.1.0 this brings the reviewed rounded bottom sheet, structured changelog cards and coherent progress styling, with existing network/verification/install behavior preserved. Publication requires exact candidate artifact and separate release verification. Source checks are not device performance or successful APK compilation evidence.

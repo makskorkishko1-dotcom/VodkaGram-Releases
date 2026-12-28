@@ -289,10 +289,10 @@ def main():
     files,subs,excluded=source_scan(root,extra=extra,removed=removed)
     verify_optional_lfs_pointers(root, files)
     audit_vendor_defaults(root,files+[(patch,'reviewed textual patch','100644')])
-    manifest={'format':2,'versionName':'1.1.0','versionCode':74350,'applicationId':'com.vodkagram.client','variant':'afatStandalone','abi':'arm64-v8a','debuggable':False,'publicUpdaterEnabled':True,'vendorOAuthDefault':'disabled','upstream':{'url':'https://github.com/arsLan4k1390/Cherrygram','commit':PIN},'androidBuildInputsMaterialized':all(s['materialized'] or s['optionalUpstreamTestOnly'] for s in subs),'allRecursivePinsMaterialized':all(s['materialized'] for s in subs),'submodules':sorted(subs,key=lambda s:s['path']),'excluded':sorted(excluded,key=lambda x:x['path']),'removedSourcePaths':removed,'releaseAssets':{'added':{p:h for p,(_,h) in release_assets.ADDED.items()},'retired':release_assets.REMOVED},'sourceDocs':{},'files':{}}
+    manifest={'format':2,'versionName':'1.2.0','versionCode':74370,'applicationId':'com.vodkagram.client','variant':'afatStandalone','abi':'arm64-v8a','debuggable':False,'publicUpdaterEnabled':True,'vendorOAuthDefault':'disabled','upstream':{'url':'https://github.com/arsLan4k1390/Cherrygram','commit':PIN},'androidBuildInputsMaterialized':all(s['materialized'] or s['optionalUpstreamTestOnly'] for s in subs),'allRecursivePinsMaterialized':all(s['materialized'] for s in subs),'submodules':sorted(subs,key=lambda s:s['path']),'excluded':sorted(excluded,key=lambda x:x['path']),'removedSourcePaths':removed,'releaseAssets':{'added':{p:h for p,(_,h) in release_assets.ADDED.items()},'retired':release_assets.REMOVED},'sourceDocs':{},'files':{}}
     if not manifest['androidBuildInputsMaterialized']:raise SystemExit('Incomplete required source; no export')
     props=(root/'gradle.properties').read_text()
-    if 'VG_PUBLIC_VERSION_NAME=1.1.0' not in props or 'VG_PUBLIC_VERSION_CODE=74350' not in props:raise SystemExit('Unexpected release version')
+    if 'VG_PUBLIC_VERSION_NAME=1.2.0' not in props or 'VG_PUBLIC_VERSION_CODE=74370' not in props:raise SystemExit('Unexpected release version')
     dst.mkdir(parents=True)
     for src,rel,mode in sorted(files,key=lambda v:v[1]):
         record=make_file_record(root,src,rel,mode,subs)

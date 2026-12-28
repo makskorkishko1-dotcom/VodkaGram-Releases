@@ -12828,10 +12828,10 @@ index 0000000000000000000000000000000000000000..c591b689a6ce0f99ce553fc3779b7fb2
 +}
 diff --git a/TMessagesProj/src/main/java/uz/unnarsx/cherrygram/core/updater/VodkaReleaseUpdater.java b/TMessagesProj/src/main/java/uz/unnarsx/cherrygram/core/updater/VodkaReleaseUpdater.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..81b4931a36c233bf532290f23b9518c5da0118ef
+index 0000000000000000000000000000000000000000..1444735d4485ecc5ccb1bffb6f6b1826b44904b5
 --- /dev/null
 +++ b/TMessagesProj/src/main/java/uz/unnarsx/cherrygram/core/updater/VodkaReleaseUpdater.java
-@@ -0,0 +1,442 @@
+@@ -0,0 +1,441 @@
 +package uz.unnarsx.cherrygram.core.updater;
 +
 +import android.app.Activity;
@@ -13124,9 +13124,8 @@ index 0000000000000000000000000000000000000000..81b4931a36c233bf532290f23b9518c5
 +    private static void offerDownload(VodkaUpdateDialog f,Release r) {
 +        if(!active(f))return;
 +        String message=String.format(Locale.getDefault(),str(R.string.VG_UpdateAvailableDesc),r.version,(r.size+1048575)/1048576);
-+        if(!r.notes.isEmpty())message+="\n\n"+r.notes;
-+        f.render(str(R.string.VG_UpdateAvailable),message,str(R.string.VG_UpdateDownload),()->download(f,r),
-+                str(R.string.VG_UpdateCancel),null,false);
++        f.renderRelease(str(R.string.VG_UpdateAvailable),message,r.notes,str(R.string.VG_UpdateDownload),()->download(f,r),
++                str(R.string.VG_UpdateCancel),null);
 +    }
 +    private static final class DownloadSession {
 +        final WeakReference<Activity> activity;final AtomicBoolean cancelled=new AtomicBoolean();volatile Call call;
@@ -13276,51 +13275,74 @@ index 0000000000000000000000000000000000000000..81b4931a36c233bf532290f23b9518c5
 +}
 diff --git a/TMessagesProj/src/main/java/uz/unnarsx/cherrygram/core/updater/VodkaUpdateDialog.java b/TMessagesProj/src/main/java/uz/unnarsx/cherrygram/core/updater/VodkaUpdateDialog.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..e0174c90069894f94d1485000282ae44f4386fa8
+index 0000000000000000000000000000000000000000..f91a99ac943ec6cf2bfb98f79280e2f32779cc6a
 --- /dev/null
 +++ b/TMessagesProj/src/main/java/uz/unnarsx/cherrygram/core/updater/VodkaUpdateDialog.java
-@@ -0,0 +1,149 @@
+@@ -0,0 +1,351 @@
 +package uz.unnarsx.cherrygram.core.updater;
 +
 +import android.animation.ValueAnimator;
 +import android.app.Activity;
++import android.content.Context;
 +import android.content.DialogInterface;
++import android.graphics.Canvas;
++import android.graphics.Typeface;
++import android.graphics.drawable.Drawable;
++import android.graphics.drawable.GradientDrawable;
++import android.graphics.drawable.LayerDrawable;
++import android.graphics.drawable.ScaleDrawable;
 +import android.os.Build;
 +import android.os.Handler;
 +import android.os.Looper;
++import android.text.SpannableString;
++import android.text.Spanned;
++import android.text.style.StyleSpan;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.MotionEvent;
 +import android.view.View;
++import android.widget.Button;
 +import android.widget.LinearLayout;
++import android.widget.ProgressBar;
++import android.widget.ScrollView;
 +import android.widget.TextView;
 +
 +import org.telegram.messenger.AndroidUtilities;
 +import org.telegram.messenger.LiteMode;
++import org.telegram.messenger.LocaleController;
++import org.telegram.messenger.R;
 +import org.telegram.messenger.SharedConfig;
-+import org.telegram.ui.ActionBar.AlertDialog;
++import org.telegram.ui.ActionBar.BottomSheet;
 +import org.telegram.ui.ActionBar.Theme;
 +import org.telegram.ui.Components.LayoutHelper;
-+import org.telegram.ui.Components.LineProgressView;
++import org.telegram.ui.Components.VodkaButtonFinish;
++import org.telegram.ui.Components.VodkaDialogSurface;
 +
 +import java.lang.ref.WeakReference;
 +import java.util.Locale;
 +
 +import uz.unnarsx.cherrygram.core.configs.CherrygramExperimentalConfig;
 +
-+/** One native dialog/view tree per visible update flow; only text/progress/actions change. */
++/** One native sheet/view tree per visible update flow; only content, progress and actions change. */
 +final class VodkaUpdateDialog {
 +    private final WeakReference<Activity> owner;
 +    private final java.util.function.Consumer<VodkaUpdateDialog> onClosed;
 +    private final Handler handler = new Handler(Looper.getMainLooper());
-+    private AlertDialog dialog;
-+    private LinearLayout progressHost;
-+    private LineProgressView progress;
++    private BottomSheet dialog;
++    private ScrollView scroll;
++    private TextView titleView, messageView;
++    private LinearLayout notesHost, progressHost;
++    private ProgressBar progress;
++    private Button primaryButton, negativeButton;
 +    private Runnable cancelAction;
 +    private Runnable tick;
-+    private boolean closed;
++    private boolean closed, glass, shown;
 +
 +    VodkaUpdateDialog(Activity activity, java.util.function.Consumer<VodkaUpdateDialog> onClosed) {
 +        owner = new WeakReference<>(activity);
 +        this.onClosed = onClosed;
 +    }
++
 +    Activity activity() { return owner.get(); }
 +    boolean active() { return !closed; }
 +
@@ -13328,6 +13350,7 @@ index 0000000000000000000000000000000000000000..e0174c90069894f94d1485000282ae44
 +        if (tick != null) handler.removeCallbacks(tick);
 +        tick = null;
 +    }
++
 +    private void finish(boolean cancelled) {
 +        if (closed) return;
 +        closed = true;
@@ -13337,76 +13360,255 @@ index 0000000000000000000000000000000000000000..e0174c90069894f94d1485000282ae44
 +        if (cancelled && action != null) try { action.run(); } catch (RuntimeException ignored) {}
 +        onClosed.accept(this);
 +    }
++
 +    void close(boolean cancelled) {
 +        if (closed) return;
 +        finish(cancelled);
-+        AlertDialog old = dialog;
++        BottomSheet old = dialog;
 +        dialog = null;
 +        if (old != null && old.isShowing()) try { old.dismiss(); } catch (RuntimeException ignored) {}
 +    }
 +
++    private static int dp(int value) { return AndroidUtilities.dp(value); }
++
++    private static boolean animations() {
++        return SharedConfig.animationsEnabled()
++                && (Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled());
++    }
++
++    private static GradientDrawable round(int color, int radius) {
++        GradientDrawable drawable = new GradientDrawable();
++        drawable.setColor(color);
++        drawable.setCornerRadius(dp(radius));
++        return drawable;
++    }
++
++    private static TextView text(Context context, int size, int color, boolean bold) {
++        TextView result = new TextView(context);
++        result.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
++        result.setTextColor(color);
++        result.setGravity(Gravity.START);
++        result.setLineSpacing(dp(2), 1f);
++        // Release notes are sanitized plain text, never links or enabled markup.
++        result.setAutoLinkMask(0);
++        result.setLinksClickable(false);
++        if (bold) result.setTypeface(AndroidUtilities.bold());
++        return result;
++    }
++
++    private Button action(Context context, boolean primary) {
++        int color = Theme.getColor(primary ? Theme.key_featuredStickers_addButton : Theme.key_dialogBackground);
++        int radius = glass ? 24 : 12;
++        Button result = new Button(context) {
++            private final VodkaButtonFinish finish = glass && primary ? new VodkaButtonFinish() : null;
++            @Override protected void onDraw(Canvas canvas) {
++                if (finish != null && isEnabled()) finish.draw(canvas, getWidth(), getHeight(), dp(radius), color);
++                super.onDraw(canvas);
++            }
++        };
++        result.setAllCaps(false);
++        result.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
++        result.setTypeface(AndroidUtilities.bold());
++        result.setTextColor(Theme.getColor(primary ? Theme.key_featuredStickers_buttonText : Theme.key_dialogButton));
++        result.setGravity(Gravity.CENTER);
++        result.setMinHeight(dp(primary ? 52 : 48));
++        result.setMinimumHeight(dp(primary ? 52 : 48));
++        result.setPadding(dp(16), dp(10), dp(16), dp(10));
++        // Remove the platform button's unrelated tint/shadow, retaining native accessibility and ripple.
++        result.setBackgroundTintList(null);
++        result.setStateListAnimator(null);
++        result.setElevation(0);
++        result.setBackground(Theme.AdaptiveRipple.filledRect(color, radius));
++        return result;
++    }
++
++    private void create(Activity a) {
++        // Same opt-in/performance fallback as the previous dialog, with no snapshot or live blur.
++        glass = CherrygramExperimentalConfig.INSTANCE.getVodkaGlassButtons()
++                && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR)
++                && SharedConfig.getDevicePerformanceClass() != SharedConfig.PERFORMANCE_CLASS_LOW;
++        int black = Theme.getColor(Theme.key_dialogTextBlack);
++        int muted = Theme.getColor(Theme.key_dialogTextGray2);
++        int accent = Theme.getColor(Theme.key_dialogButton);
++
++        LinearLayout root = new LinearLayout(a);
++        root.setOrientation(LinearLayout.VERTICAL);
++        root.setPadding(dp(18), dp(6), dp(18), dp(8));
++
++        View handle = new View(a);
++        handle.setBackground(round(Theme.multAlpha(muted, .45f), 3));
++        handle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++        LinearLayout.LayoutParams handleParams = new LinearLayout.LayoutParams(dp(36), dp(4));
++        handleParams.gravity = Gravity.CENTER_HORIZONTAL;
++        handleParams.bottomMargin = dp(12);
++        root.addView(handle, handleParams);
++
++        // Keep native sheet drag-to-dismiss, but let an already scrolled changelog
++        // scroll back to its top before a downward gesture can dismiss the sheet.
++        scroll = new ScrollView(a) {
++            @Override public boolean dispatchTouchEvent(MotionEvent event) {
++                if (event.getActionMasked() == MotionEvent.ACTION_DOWN && canScrollVertically(-1)
++                        && getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
++                return super.dispatchTouchEvent(event);
++            }
++        };
++        scroll.setVerticalScrollBarEnabled(false);
++        scroll.setFillViewport(false);
++        root.addView(scroll, new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 1f));
++
++        LinearLayout body = new LinearLayout(a);
++        body.setOrientation(LinearLayout.VERTICAL);
++        body.setPadding(dp(2), 0, dp(2), dp(12));
++        scroll.addView(body);
++
++        titleView = text(a, 22, black, true);
++        titleView.setGravity(Gravity.CENTER_HORIZONTAL);
++        if (Build.VERSION.SDK_INT >= 28) titleView.setAccessibilityHeading(true);
++        body.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
++
++        messageView = text(a, 15, black, false);
++        messageView.setPadding(0, dp(10), 0, dp(12));
++        body.addView(messageView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
++
++        notesHost = new LinearLayout(a);
++        notesHost.setOrientation(LinearLayout.VERTICAL);
++        body.addView(notesHost, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
++
++        progressHost = new LinearLayout(a);
++        progressHost.setOrientation(LinearLayout.VERTICAL);
++        progressHost.setPadding(0, 0, 0, dp(12));
++        progress = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
++        progress.setIndeterminate(false);
++        progress.setMax(100);
++        // A standard determinate, accessible progress bar; no looping shimmer.
++        LayerDrawable bar = new LayerDrawable(new Drawable[]{
++                round(Theme.multAlpha(accent, .18f), 4),
++                new ScaleDrawable(round(accent, 4), Gravity.START, 1f, 0f)
++        });
++        bar.setId(0, android.R.id.background);
++        bar.setId(1, android.R.id.progress);
++        progress.setProgressDrawable(bar);
++        progressHost.addView(progress, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
++        body.addView(progressHost, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
++
++        primaryButton = action(a, true);
++        negativeButton = action(a, false);
++        root.addView(primaryButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
++        root.addView(negativeButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 0));
++
++        BottomSheet.Builder builder = new BottomSheet.Builder(a);
++        builder.setApplyTopPadding(false);
++        builder.setApplyBottomPadding(true);
++        builder.setCustomView(root);
++        dialog = builder.create();
++        dialog.setCanDismissWithSwipe(true);
++        dialog.setCanDismissWithTouchOutside(true);
++        dialog.setOpenNoDelay(true);
++        if (!animations()) {
++            dialog.setShowWithoutAnimation(true);
++            dialog.skipDismissAnimation();
++        }
++        dialog.setOnCancelListener(d -> close(true));
++        // A native swipe/back/outside dismiss must cancel work once, even before the slide ends.
++        dialog.setOnHideListener(d -> finish(true));
++        dialog.setOnDismissListener((DialogInterface.OnDismissListener) d -> finish(true));
++    }
++
++    private static int sectionTitle(VodkaUpdateChangelog.Kind kind) {
++        switch (kind) {
++            case INTERFACE: return R.string.VG_UpdateSectionInterface;
++            case FEATURES: return R.string.VG_UpdateSectionFeatures;
++            case FIXES: return R.string.VG_UpdateSectionFixes;
++            case OPTIMIZATION: return R.string.VG_UpdateSectionOptimization;
++            default: return R.string.VG_UpdateWhatsNew;
++        }
++    }
++
++    private void setNotes(Activity a, String notes) {
++        notesHost.removeAllViews();
++        for (VodkaUpdateChangelog.Section entry : VodkaUpdateChangelog.parse(notes)) {
++            LinearLayout card = new LinearLayout(a);
++            card.setOrientation(LinearLayout.VERTICAL);
++            card.setPadding(dp(14), dp(12), dp(14), dp(12));
++            card.setBackground(glass ? new VodkaDialogSurface.Panel(null, Theme.key_dialogBackground,
++                            Theme.key_dialogTextBlack, 20, .06f)
++                    : round(Theme.getColor(Theme.key_windowBackgroundGray), 12));
++            TextView heading = text(a, 15, Theme.getColor(Theme.key_dialogTextBlack), true);
++            heading.setText(LocaleController.getString(sectionTitle(entry.kind)));
++            if (Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
++            card.addView(heading, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
++
++            TextView details = text(a, 15, Theme.getColor(Theme.key_dialogTextBlack), false);
++            details.setText(entry.text);
++            details.setPadding(0, dp(6), 0, 0);
++            card.addView(details, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
++            notesHost.addView(card, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 8));
++        }
++        notesHost.setVisibility(notesHost.getChildCount() == 0 ? View.GONE : View.VISIBLE);
++    }
++
++    boolean renderRelease(CharSequence title, CharSequence message, String notes,
++                          CharSequence primaryLabel, Runnable primary, CharSequence negativeLabel, Runnable cancel) {
++        // Emphasize the existing version/size line, retain the entire download warning.
++        SpannableString summary = new SpannableString(message);
++        int firstLine = message.toString().indexOf('\n');
++        if (firstLine > 0) summary.setSpan(new StyleSpan(Typeface.BOLD), 0, firstLine, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
++        return renderInternal(title, summary, notes, primaryLabel, primary, negativeLabel, cancel, false);
++    }
++
 +    boolean render(CharSequence title, CharSequence message, CharSequence primaryLabel, Runnable primary,
 +                   CharSequence negativeLabel, Runnable cancel, boolean showProgress) {
++        return renderInternal(title, message, "", primaryLabel, primary, negativeLabel, cancel, showProgress);
++    }
++
++    private boolean renderInternal(CharSequence title, CharSequence message, String notes,
++                                   CharSequence primaryLabel, Runnable primary, CharSequence negativeLabel,
++                                   Runnable cancel, boolean showProgress) {
 +        if (closed) return false;
 +        stopTick();
 +        cancelAction = cancel;
 +        Activity a = activity();
 +        if (a == null || a.isFinishing() || a.isDestroyed()) { close(true); return false; }
 +        try {
-+            if (dialog == null) {
-+                progressHost = new LinearLayout(a);
-+                progressHost.setOrientation(LinearLayout.VERTICAL);
-+                progressHost.setPadding(AndroidUtilities.dp(24), 0, AndroidUtilities.dp(24), AndroidUtilities.dp(8));
-+                progress = new LineProgressView(a);
-+                progress.setProgressColor(Theme.getColor(Theme.key_dialogButton));
-+                progress.setBackColor(Theme.multAlpha(Theme.getColor(Theme.key_dialogButton), .20f));
-+                progressHost.addView(progress, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 4));
-+                progressHost.setVisibility(showProgress ? View.VISIBLE : View.GONE);
-+                // Preserve the shared native glass buttons, and use its single bounded snapshot only on capable devices.
-+                boolean glass = CherrygramExperimentalConfig.INSTANCE.getVodkaGlassButtons()
-+                        && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR)
-+                        && SharedConfig.getDevicePerformanceClass() != SharedConfig.PERFORMANCE_CLASS_LOW;
-+                AlertDialog.Builder builder = new AlertDialog.Builder(a)
-+                        .setTitle(title).setMessage(message).setMessageTextViewClickable(false)
-+                        .setView(progressHost).setCustomViewOffset(0).setBlurredBackground(glass)
-+                        .setPositiveButton(primaryLabel == null ? " " : primaryLabel, (d,w) -> {})
-+                        .setNegativeButton(negativeLabel == null ? " " : negativeLabel, (d,w) -> {})
-+                        .setOnCancelListener(d -> close(true)).setOnDismissListener(d -> finish(true));
-+                // Labels change later; native vertical layout is width-safe from the first show.
-+                builder.setButtonsVertical(true);
-+                dialog = builder.create();
-+                dialog.setDismissDialogByButtons(false);
++            if (dialog == null) create(a);
++            titleView.setText(title);
++            messageView.setText(message);
++            setNotes(a, notes);
++            scroll.scrollTo(0, 0);
++            setButton(primaryButton, primaryLabel, primary);
++            setButton(negativeButton, negativeLabel, () -> close(true));
++            progressHost.setVisibility(showProgress ? View.VISIBLE : View.GONE);
++            if (showProgress) progress.setProgress(0, false);
++            if (!shown) {
 +                dialog.show();
 +                if (!dialog.isShowing()) { close(true); return false; }
++                shown = true;
 +            }
-+            dialog.setTitle(title);
-+            dialog.setMessage(message);
-+            dialog.setPositiveButton(primaryLabel == null ? " " : primaryLabel,
-+                    (d,w) -> { if (!closed && primary != null) primary.run(); });
-+            dialog.setNegativeButton(negativeLabel == null ? " " : negativeLabel, (d,w) -> close(true));
-+            setButton(dialog.getButton(DialogInterface.BUTTON_POSITIVE), primaryLabel, primary != null);
-+            setButton(dialog.getButton(DialogInterface.BUTTON_NEGATIVE), negativeLabel, true);
-+            progressHost.setVisibility(showProgress ? View.VISIBLE : View.GONE);
-+            if (showProgress) progress.setProgress(0f, false);
 +            return true;
 +        } catch (RuntimeException ignored) { close(true); return false; }
 +    }
-+    private static void setButton(View button, CharSequence text, boolean enabled) {
-+        if (button == null) return;
-+        button.setVisibility(text == null ? View.GONE : View.VISIBLE);
-+        if (button instanceof TextView && text != null) ((TextView)button).setText(text);
-+        button.setEnabled(enabled);
++
++    private void setButton(Button button, CharSequence label, Runnable action) {
++        button.setVisibility(label == null ? View.GONE : View.VISIBLE);
++        button.setText(label == null ? "" : label);
++        setEnabled(button, action != null);
++        button.setOnClickListener(action == null ? null : v -> { if (!closed) action.run(); });
 +    }
++
++    private static void setEnabled(Button button, boolean enabled) {
++        button.setEnabled(enabled);
++        button.setAlpha(enabled ? 1f : .5f);
++    }
++
 +    void progress(CharSequence message, int percent) {
 +        if (!closed && dialog != null && dialog.isShowing() && progressHost.getVisibility() == View.VISIBLE) {
-+            boolean animated = SharedConfig.animationsEnabled()
-+                    && (Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled());
-+            // Verification is a separate textual phase, not a completion fade on reduced-motion devices.
++            // Download completion is not installation or successful verification.
 +            if (percent >= 100) progressHost.setVisibility(View.GONE);
-+            else progress.setProgress(Math.max(0, percent) / 100f, animated);
-+            dialog.setMessage(message);
++            else progress.setProgress(Math.max(0, percent), animations());
++            messageView.setText(message);
 +        }
 +    }
++
 +    void waitUntil(CharSequence title, String template, CharSequence ready, CharSequence retryLabel,
 +                   CharSequence cancelLabel, long deadline, Runnable retry, Runnable cancel) {
 +        long initialSeconds = VodkaUpdateExternalState.remainingSeconds(System.currentTimeMillis(), deadline);
@@ -13418,9 +13620,8 @@ index 0000000000000000000000000000000000000000..e0174c90069894f94d1485000282ae44
 +                if (closed || tick != this || dialog == null || !dialog.isShowing()) return;
 +                long seconds = VodkaUpdateExternalState.remainingSeconds(System.currentTimeMillis(), deadline);
 +                String duration = String.format(Locale.getDefault(), "%02d:%02d:%02d", seconds / 3600, (seconds / 60) % 60, seconds % 60);
-+                dialog.setMessage(seconds == 0 ? ready : String.format(Locale.getDefault(), template, duration));
-+                View button = dialog.getButton(DialogInterface.BUTTON_POSITIVE);
-+                if (button != null) button.setEnabled(seconds == 0);
++                messageView.setText(seconds == 0 ? ready : String.format(Locale.getDefault(), template, duration));
++                setEnabled(primaryButton, seconds == 0);
 +                if (seconds > 0) handler.postDelayed(this, 1000);
 +                else tick = null; // Retry is always an explicit tap.
 +            }
@@ -20851,7 +21052,7 @@ index 0e75934..c3e3bef 100644
      <string name="SP_TestFingerprint_Desc">Se a autenticação por impressão digital já estiver ativada e você não visualizar os recursos, tente pressionar o botão \"Testar impressão digital\" para resolver o problema.</string>
      <string name="SP_BiometricUnavailable_Test_Fixed">A impressão digital foi detectada com sucesso!</string>
 diff --git a/TMessagesProj/src/main/res-cherrygram/values-ru/cg_strings.xml b/TMessagesProj/src/main/res-cherrygram/values-ru/cg_strings.xml
-index 48333b2e253d0738d49826f39e7ecb58e7eb5ef0..3c37cca38bfc424c7e0634759151c8e7583a1bed 100644
+index 48333b2e253d0738d49826f39e7ecb58e7eb5ef0..453dba64897e2fdd070febd7570fb81b105e5c23 100644
 --- a/TMessagesProj/src/main/res-cherrygram/values-ru/cg_strings.xml
 +++ b/TMessagesProj/src/main/res-cherrygram/values-ru/cg_strings.xml
 @@ -2,7 +2,7 @@
@@ -21003,7 +21204,7 @@ index 48333b2e253d0738d49826f39e7ecb58e7eb5ef0..3c37cca38bfc424c7e0634759151c8e7
      <string name="SP_TestFingerprint">Протестировать отпечаток</string>
      <string name="SP_TestFingerprint_Desc">Если аутентификация по отпечатку пальца уже включена, но вы не видите соответствующие функции, попробуйте нажать кнопку \"Протестировать отпечаток\", чтобы решить проблему.</string>
      <string name="SP_BiometricUnavailable_Test_Fixed">Отпечаток обнаружен успешно!</string>
-@@ -657,4 +657,293 @@
+@@ -657,4 +657,298 @@
      <string name="CG_AccRestricted_Hint">Откроется другой Telegram-клиент. ID будет скопирован автоматически.</string>
      <!--Account restricted-->
  
@@ -21274,6 +21475,11 @@ index 48333b2e253d0738d49826f39e7ecb58e7eb5ef0..3c37cca38bfc424c7e0634759151c8e7
 +    <string name="VG_UpdateChecking">Проверяем обновления…</string>
 +    <string name="VG_UpdateNone">Новой опубликованной версии нет.</string>
 +    <string name="VG_UpdateFailed">Не удалось проверить или подтвердить обновление. Ничего не установлено.</string>
++    <string name="VG_UpdateWhatsNew">Что нового</string>
++    <string name="VG_UpdateSectionInterface">Интерфейс</string>
++    <string name="VG_UpdateSectionFeatures">Новые функции</string>
++    <string name="VG_UpdateSectionFixes">Исправления</string>
++    <string name="VG_UpdateSectionOptimization">Оптимизация</string>
 +    <string name="VG_UpdateAvailable">Доступно обновление</string>
 +    <string name="VG_UpdateAvailableDesc">Версия %1$s • %2$d МБ\nСкачать из официального репозитория выпусков VodkaGram? Может использоваться мобильный интернет.</string>
 +    <string name="VG_UpdateDownload">Скачать</string>
@@ -22036,7 +22242,7 @@ index 5cbb51b..fcbff24 100644
      <string name="SP_TestFingerprint_Desc">如果指紋驗證功能已經啟用，但沒有成功啟用的話，請按一下「測試指紋」按鈕以解決問題。</string>
      <string name="SP_BiometricUnavailable_Test_Fixed">指紋已成功偵測！</string>
 diff --git a/TMessagesProj/src/main/res-cherrygram/values/cg_strings.xml b/TMessagesProj/src/main/res-cherrygram/values/cg_strings.xml
-index 7bfb57691a3934d5b11e486636d6147c58171319..b16fb3e23f237d941e2031e5b34c01f550009ae2 100644
+index 7bfb57691a3934d5b11e486636d6147c58171319..ddd5afd7d890e289e8a5cdd8d771d16a01e1ef9b 100644
 --- a/TMessagesProj/src/main/res-cherrygram/values/cg_strings.xml
 +++ b/TMessagesProj/src/main/res-cherrygram/values/cg_strings.xml
 @@ -1,9 +1,11 @@
@@ -22166,7 +22372,7 @@ index 7bfb57691a3934d5b11e486636d6147c58171319..b16fb3e23f237d941e2031e5b34c01f5
      <string name="SP_TestFingerprint">Test fingerprint</string>
      <string name="SP_TestFingerprint_Desc">If fingerprint authentication is already enabled and you do not see the features, try pressing the \"Test Fingerprint\" button to resolve the issue.</string>
      <string name="SP_BiometricUnavailable_Test_Fixed">Fingerprint has been detected successfully!</string>
-@@ -667,4 +669,137 @@
+@@ -667,4 +669,142 @@
      <string name="CG_AccRestricted_Hint">Another Telegram app will open. Your ID will be copied automatically.</string>
      <!--Account restricted-->
  
@@ -22281,6 +22487,11 @@ index 7bfb57691a3934d5b11e486636d6147c58171319..b16fb3e23f237d941e2031e5b34c01f5
 +    <string name="VG_UpdateChecking">Checking for updates…</string>
 +    <string name="VG_UpdateNone">No newer published release.</string>
 +    <string name="VG_UpdateFailed">The update could not be checked or verified. Nothing was installed.</string>
++    <string name="VG_UpdateWhatsNew">What’s new</string>
++    <string name="VG_UpdateSectionInterface">Interface</string>
++    <string name="VG_UpdateSectionFeatures">New features</string>
++    <string name="VG_UpdateSectionFixes">Fixes</string>
++    <string name="VG_UpdateSectionOptimization">Optimization</string>
 +    <string name="VG_UpdateAvailable">Update available</string>
 +    <string name="VG_UpdateAvailableDesc">Version %1$s • %2$d MB\nDownload from the official VodkaGram release repository? Mobile data may be used.</string>
 +    <string name="VG_UpdateDownload">Download</string>
@@ -23249,7 +23460,7 @@ index 0000000000000000000000000000000000000000..dbbec20eaf2abe1d9338cdc4868d45d2
 +    public static final boolean VG_PUBLIC_UPDATER;
 +}
 diff --git a/gradle.properties b/gradle.properties
-index d46d39614ddb8f550c036773b10d3179d5c814e0..6e317fd32c7a9d1a65988b9ef7ebbf0e8f12291b 100644
+index d46d39614ddb8f550c036773b10d3179d5c814e0..5ed2a056f3ee2e1048d01d5841fa4a611ca1ebd1 100644
 --- a/gradle.properties
 +++ b/gradle.properties
 @@ -15,7 +15,11 @@
@@ -23259,8 +23470,8 @@ index d46d39614ddb8f550c036773b10d3179d5c814e0..6e317fd32c7a9d1a65988b9ef7ebbf0e
 -APP_PACKAGE=uz.unnarsx.cherrygram
 +
 +# Separate VodkaGram distribution version; preserve Telegram/Cherrygram protocol versions.
-+VG_PUBLIC_VERSION_NAME=1.1.0
-+VG_PUBLIC_VERSION_CODE=74350
++VG_PUBLIC_VERSION_NAME=1.2.0
++VG_PUBLIC_VERSION_CODE=74370
 +APP_PACKAGE=com.vodkagram.client
  IS_PRIVATE=false
  RELEASE_KEY_PASSWORD=android
@@ -23275,3 +23486,90 @@ index a6579b8..6b44a84 100644
  zipStorePath=wrapper/dists
 +
 +distributionSha256Sum=971fcd7150ca4ba04852c0b2ca0d2d0ab9468e14b03473eab19528809914c76b
+diff --git a/TMessagesProj/src/main/java/uz/unnarsx/cherrygram/core/updater/VodkaUpdateChangelog.java b/TMessagesProj/src/main/java/uz/unnarsx/cherrygram/core/updater/VodkaUpdateChangelog.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..aa7e8b4aea957390ba5faa9bbda3437875b9c347
+--- /dev/null
++++ b/TMessagesProj/src/main/java/uz/unnarsx/cherrygram/core/updater/VodkaUpdateChangelog.java
+@@ -0,0 +1,81 @@
++package uz.unnarsx.cherrygram.core.updater;
++
++import java.util.ArrayList;
++import java.util.List;
++import java.util.Locale;
++
++/** Render only explicitly authored section headings. Never guess a change's category. */
++final class VodkaUpdateChangelog {
++    enum Kind { GENERAL, INTERFACE, FEATURES, FIXES, OPTIMIZATION }
++
++    static final class Section {
++        final Kind kind;
++        final String text;
++        Section(Kind kind, String text) {
++            this.kind = kind;
++            this.text = text;
++        }
++    }
++
++    private static Kind named(String line) {
++        String name = line.trim();
++        name = name.replaceFirst("^#{1,6}\\s+", "").trim();
++        if (name.endsWith(":")) name = name.substring(0, name.length() - 1).trim();
++        if (name.startsWith("**") && name.endsWith("**") && name.length() > 4) {
++            name = name.substring(2, name.length() - 2).trim();
++        }
++        if (name.endsWith(":")) name = name.substring(0, name.length() - 1).trim();
++        switch (name.toLowerCase(Locale.ROOT)) {
++            case "интерфейс": case "interface": case "ui": return Kind.INTERFACE;
++            case "новые функции": case "new features": case "features": return Kind.FEATURES;
++            case "исправления": case "fixes": case "bug fixes": return Kind.FIXES;
++            case "оптимизация": case "optimization": case "optimisation": return Kind.OPTIMIZATION;
++            default: return null;
++        }
++    }
++
++    private static boolean explicitHeading(String line) {
++        String s = line.trim();
++        // Unknown authored headings end a known section; retain their original text.
++        if (s.endsWith(":")) s = s.substring(0, s.length() - 1).trim();
++        return s.matches("#{1,6}\\s+.+") ||
++                (s.startsWith("**") && s.endsWith("**") && s.length() > 4);
++    }
++
++    private static void flush(List<Section> out, Kind kind, StringBuilder body) {
++        String text = body.toString().trim();
++        if (!text.isEmpty()) out.add(new Section(kind, text));
++        body.setLength(0);
++    }
++
++    static List<Section> parse(String notes) {
++        ArrayList<Section> out = new ArrayList<>();
++        if (notes == null || notes.trim().isEmpty()) return out;
++        Kind kind = Kind.GENERAL;
++        boolean categorized = false;
++        StringBuilder body = new StringBuilder();
++        for (String line : notes.split("\\r?\\n", -1)) {
++            Kind named = named(line);
++            if (named != null) {
++                flush(out, kind, body);
++                kind = named;
++                categorized = true;
++                continue;
++            }
++            if (kind != Kind.GENERAL && explicitHeading(line)) {
++                flush(out, kind, body);
++                kind = Kind.GENERAL;
++            }
++            body.append(line).append('\n');
++        }
++        flush(out, kind, body);
++        // Old unstructured release bodies must remain one neutral card, unchanged.
++        if (!categorized) {
++            out.clear();
++            out.add(new Section(Kind.GENERAL, notes.trim()));
++        }
++        return out;
++    }
++
++    private VodkaUpdateChangelog() {}
++}
